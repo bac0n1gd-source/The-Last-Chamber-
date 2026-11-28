@@ -1,0 +1,811 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#090707">
+
+<title>LAST CHAMBER</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: #090707;
+  color: #eee;
+  font-family: Arial, sans-serif;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+main {
+  width: 100%;
+  max-width: 460px;
+  padding: 25px;
+}
+
+h1 {
+  font-size: 42px;
+  letter-spacing: 5px;
+  color: #c51e2b;
+  text-shadow: 0 0 22px #a00016;
+  margin-bottom: 5px;
+}
+
+h2 { letter-spacing: 2px; }
+
+.subtitle {
+  color: #777;
+  letter-spacing: 4px;
+  font-size: 11px;
+  margin-bottom: 35px;
+}
+
+.panel {
+  background: #151010;
+  border: 1px solid #472025;
+  border-radius: 12px;
+  padding: 25px;
+  box-shadow: 0 0 35px #24070c;
+}
+
+button, input {
+  width: 100%;
+  padding: 16px;
+  margin: 8px 0;
+  border-radius: 7px;
+  font-size: 15px;
+}
+
+button {
+  background: #a41422;
+  border: 1px solid #e13a48;
+  color: white;
+  font-weight: bold;
+  cursor: pointer;
+  transition: .2s;
+}
+
+button:hover:not(:disabled) {
+  background: #c51e2b;
+  box-shadow: 0 0 15px #a00016;
+}
+
+button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.secondary {
+  background: #211719;
+  border-color: #62313a;
+}
+
+input {
+  background: #090707;
+  border: 1px solid #593039;
+  color: white;
+  text-align: center;
+  letter-spacing: 2px;
+}
+
+input:focus {
+  outline: 2px solid #a41422;
+}
+
+.screen { display: none; }
+.screen.active { display: block; }
+
+#message {
+  color: #e45a65;
+  min-height: 22px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+
+#playerList {
+  list-style: none;
+  padding: 0;
+  margin: 15px 0;
+}
+
+#playerList li {
+  background: #211719;
+  border: 1px solid #472025;
+  border-radius: 7px;
+  padding: 13px;
+  margin: 8px 0;
+}
+
+.footer {
+  margin-top: 30px;
+  color: #555;
+  font-size: 11px;
+  letter-spacing: 2px;
+}
+
+#partyCode {
+  color: #e13a48;
+  letter-spacing: 8px;
+}
+
+.small {
+  color: #777;
+  font-size: 12px;
+}
+
+</style>
+</head>
+
+<body>
+<main>
+
+<h1>LAST CHAMBER</h1>
+<div class="subtitle">ONE LAST CHANCE</div>
+
+<!-- HOME -->
+
+<section id="home" class="screen active">
+  <div class="panel">
+    <h2>ENTER THE GAME</h2>
+
+    <p style="color:#888">
+      The night is young. Choose your fate.
+    </p>
+
+    <input
+      id="playerName"
+      maxlength="18"
+      autocomplete="off"
+      placeholder="YOUR PLAYER NAME"
+    >
+
+    <button id="createButton" onclick="createRoom()">
+      CREATE PARTY
+    </button>
+
+    <button class="secondary" onclick="show('join')">
+      JOIN PARTY
+    </button>
+  </div>
+</section>
+
+<!-- JOIN -->
+
+<section id="join" class="screen">
+  <div class="panel">
+    <h2>JOIN A PARTY</h2>
+
+    <input
+      id="codeInput"
+      maxlength="6"
+      inputmode="numeric"
+      autocomplete="off"
+      placeholder="ENTER PARTY CODE"
+    >
+
+    <button id="joinButton" onclick="joinRoom()">
+      JOIN
+    </button>
+
+    <button class="secondary" onclick="show('home')">
+      BACK
+    </button>
+  </div>
+</section>
+
+<!-- LOBBY -->
+
+<section id="lobby" class="screen">
+  <div class="panel">
+    <h2>WAITING ROOM</h2>
+
+    <p style="color:#888">YOUR PARTY CODE</p>
+
+    <h1 id="partyCode">------</h1>
+
+    <button class="secondary" onclick="copyCode()">
+      COPY CODE
+    </button>
+
+    <h3>PLAYERS</h3>
+
+    <ul id="playerList"></ul>
+
+    <p id="lobbyStatus" style="color:#aaa">
+      Connecting...
+    </p>
+
+    <button
+      id="startButton"
+      onclick="startMatch()"
+      style="display:none"
+    >
+      START MATCH
+    </button>
+
+    <button
+      class="secondary"
+      id="leaveButton"
+      onclick="leaveLobby()"
+    >
+      LEAVE PARTY
+    </button>
+
+    <p class="small">PLAYER CONNECTIONS UPDATE AUTOMATICALLY</p>
+  </div>
+</section>
+
+<!-- GAME -->
+
+<section id="game" class="screen">
+  <div class="panel">
+    <h2>MATCH STARTED</h2>
+
+    <p style="color:#aaa">
+      The challenge begins. Stay calm and test your luck.
+    </p>
+
+    <p id="gameStatus"></p>
+
+    <p style="color:#777">
+      A fictional game of suspense and chance.
+    </p>
+
+    <button class="secondary" onclick="leaveLobby()">
+      LEAVE GAME
+    </button>
+  </div>
+</section>
+
+<p id="message" role="status" aria-live="polite"></p>
+
+<div class="footer">
+  LAST CHAMBER • MULTIPLAYER
+</div>
+
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script>
+
+// ==========================================
+// 1. SUPABASE SETTINGS
+// ==========================================
+
+// PUT YOUR SUPABASE PROJECT URL HERE
+const SUPABASE_URL = "https://spgapskjjjstdpulkiwj.supabase.co";
+
+// PUT YOUR SUPABASE PUBLISHABLE KEY HERE
+// Never put your service_role key here.
+const SUPABASE_KEY = "sb_publishable_V74GI1Rcufe0wkj68LEBLQ_T6mFn0sT";
+
+const db = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY,
+  {
+    auth: {
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: true
+    }
+  }
+);
+
+// ==========================================
+// 2. GAME VARIABLES
+// ==========================================
+
+let currentRoom = null;
+let currentPlayer = null;
+let currentUser = null;
+
+let isHost = false;
+let refreshTimer = null;
+
+let busy = false;
+let authReady = false;
+let gameVisible = false;
+
+// ==========================================
+// 3. BASIC FUNCTIONS
+// ==========================================
+
+function show(id) {
+  document.querySelectorAll(".screen").forEach(screen => {
+    screen.classList.remove("active");
+  });
+
+  document.getElementById(id).classList.add("active");
+
+  if (id !== "lobby") {
+    setMessage("");
+  }
+}
+
+function setMessage(message) {
+  document.getElementById("message").textContent = message;
+}
+
+function getPlayerName() {
+  let name = document.getElementById("playerName").value;
+
+  name = name
+    .replace(/[\u0000-\u001F\u007F]/g, "")
+    .trim()
+    .slice(0, 18);
+
+  if (!name) {
+    name = "Guest-" + Math.floor(1000 + Math.random() * 9000);
+  }
+
+  return name;
+}
+
+function setBusy(value) {
+  busy = value;
+
+  document.getElementById("createButton").disabled =
+    value || !authReady;
+
+  document.getElementById("joinButton").disabled =
+    value || !authReady;
+}
+
+function getError(error) {
+  console.error(error);
+
+  return error?.message || "Something went wrong. Please try again.";
+}
+
+// ==========================================
+// 4. AUTHENTICATION
+// ==========================================
+
+async function initializeGame() {
+  try {
+    const { data, error } = await db.auth.getSession();
+
+    if (error) throw error;
+
+    if (data.session) {
+      currentUser = data.session.user;
+    } else {
+      const result = await db.auth.signInAnonymously();
+
+      if (result.error) throw result.error;
+
+      currentUser = result.data.user;
+    }
+
+    if (!currentUser) {
+      throw new Error("Could not establish player identity.");
+    }
+
+    authReady = true;
+    setBusy(false);
+
+    setMessage("CONNECTED");
+
+    await restorePreviousGame();
+
+  } catch (error) {
+    console.error(error);
+
+    setMessage(
+      "CONNECTION ERROR: " + getError(error) +
+      " Check anonymous sign-ins in Supabase."
+    );
+  }
+}
+
+// ==========================================
+// 5. RESTORE PREVIOUS GAME
+// ==========================================
+
+async function restorePreviousGame() {
+  try {
+    const result = await db
+      .from("players")
+      .select("id, room_id, name, is_host, joined_at")
+      .eq("user_id", currentUser.id)
+      .order("joined_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (result.error) throw result.error;
+
+    if (!result.data) return;
+
+    const player = result.data;
+
+    const roomResult = await db
+      .from("rooms")
+      .select("id, code, status, host_player_id")
+      .eq("id", player.room_id)
+      .maybeSingle();
+
+    if (roomResult.error) throw roomResult.error;
+
+    if (!roomResult.data) return;
+
+    currentPlayer = player;
+    currentRoom = roomResult.data;
+    isHost = player.is_host;
+
+    if (currentRoom.status === "finished") {
+      await leaveLobby();
+      return;
+    }
+
+    if (currentRoom.status === "playing") {
+      showGame();
+      return;
+    }
+
+    await openLobby();
+
+  } catch (error) {
+    console.error("Restore error:", error);
+  }
+}
+
+// ==========================================
+// 6. CREATE PARTY
+// ==========================================
+
+async function createRoom() {
+  if (!authReady || busy) return;
+
+  setBusy(true);
+  setMessage("CREATING PARTY...");
+
+  try {
+    const name = getPlayerName();
+
+    const result = await db.rpc("create_party", {
+      p_name: name
+    });
+
+    if (result.error) throw result.error;
+
+    const party = result.data;
+
+    if (!party || !party.room_id || !party.player_id) {
+      throw new Error("Invalid party response.");
+    }
+
+    currentRoom = {
+      id: party.room_id,
+      code: party.code,
+      status: "waiting"
+    };
+
+    currentPlayer = {
+      id: party.player_id,
+      name: party.name || name,
+      is_host: true
+    };
+
+    isHost = true;
+
+    await openLobby();
+
+  } catch (error) {
+    setMessage("ERROR: " + getError(error));
+  }
+
+  setBusy(false);
+}
+
+// ==========================================
+// 7. JOIN PARTY
+// ==========================================
+
+async function joinRoom() {
+  if (!authReady || busy) return;
+
+  const code = document
+    .getElementById("codeInput")
+    .value.trim();
+
+  if (!/^\d{6}$/.test(code)) {
+    setMessage("ENTER A VALID 6-DIGIT CODE.");
+    return;
+  }
+
+  setBusy(true);
+  setMessage("SEARCHING FOR PARTY...");
+
+  try {
+    const result = await db.rpc("join_party", {
+      p_code: code,
+      p_name: getPlayerName()
+    });
+
+    if (result.error) throw result.error;
+
+    const party = result.data;
+
+    if (!party || !party.room_id || !party.player_id) {
+      throw new Error("Invalid party response.");
+    }
+
+    currentRoom = {
+      id: party.room_id,
+      code: party.code,
+      status: "waiting"
+    };
+
+    currentPlayer = {
+      id: party.player_id,
+      name: party.name || getPlayerName(),
+      is_host: false
+    };
+
+    isHost = false;
+
+    await openLobby();
+
+  } catch (error) {
+    setMessage("ERROR: " + getError(error));
+  }
+
+  setBusy(false);
+}
+
+// ==========================================
+// 8. OPEN LOBBY
+// ==========================================
+
+async function openLobby() {
+  if (!currentRoom || !currentPlayer) return;
+
+  gameVisible = false;
+
+  clearInterval(refreshTimer);
+
+  show("lobby");
+
+  document.getElementById("partyCode").textContent =
+    currentRoom.code;
+
+  document.getElementById("startButton").style.display =
+    isHost ? "block" : "none";
+
+  await refreshLobby();
+
+  refreshTimer = setInterval(() => {
+    refreshLobby();
+  }, 3000);
+}
+
+// ==========================================
+// 9. REFRESH LOBBY
+// ==========================================
+
+async function refreshLobby() {
+  if (!currentRoom || gameVisible) return;
+
+  try {
+    const roomResult = await db
+      .from("rooms")
+      .select("id, code, status, host_player_id")
+      .eq("id", currentRoom.id)
+      .maybeSingle();
+
+    if (roomResult.error) throw roomResult.error;
+
+    if (!roomResult.data) {
+      handleRoomClosed();
+      return;
+    }
+
+    currentRoom = roomResult.data;
+
+    if (currentRoom.status === "playing") {
+      showGame();
+      return;
+    }
+
+    if (currentRoom.status === "finished") {
+      handleRoomClosed();
+      return;
+    }
+
+    const result = await db
+      .from("players")
+      .select("id, name, is_host, joined_at")
+      .eq("room_id", currentRoom.id)
+      .order("joined_at");
+
+    if (result.error) throw result.error;
+
+    const list = document.getElementById("playerList");
+
+    list.replaceChildren();
+
+    result.data.forEach(player => {
+      const item = document.createElement("li");
+
+      item.textContent =
+        player.name + (player.is_host ? " • HOST" : "");
+
+      list.appendChild(item);
+    });
+
+    const count = result.data.length;
+
+    document.getElementById("lobbyStatus").textContent =
+      count < 2
+        ? "Waiting for another player..."
+        : "Two players are ready!";
+
+    const startButton =
+      document.getElementById("startButton");
+
+    startButton.disabled = count !== 2;
+
+  } catch (error) {
+    console.error("Lobby refresh error:", error);
+  }
+}
+
+// ==========================================
+// 10. START MATCH
+// ==========================================
+
+async function startMatch() {
+  if (!isHost || !currentRoom || busy) return;
+
+  busy = true;
+
+  const button = document.getElementById("startButton");
+
+  button.disabled = true;
+  setMessage("STARTING MATCH...");
+
+  try {
+    const result = await db.rpc("start_party", {
+      p_room_id: currentRoom.id
+    });
+
+    if (result.error) throw result.error;
+
+    showGame();
+
+  } catch (error) {
+    setMessage("ERROR: " + getError(error));
+    button.disabled = false;
+  }
+
+  busy = false;
+}
+
+// ==========================================
+// 11. SHOW GAME
+// ==========================================
+
+function showGame() {
+  if (gameVisible) return;
+
+  gameVisible = true;
+
+  clearInterval(refreshTimer);
+
+  refreshTimer = null;
+
+  show("game");
+
+  document.getElementById("gameStatus").textContent =
+    "Your party is now playing.";
+}
+
+// ==========================================
+// 12. ROOM CLOSED
+// ==========================================
+
+function handleRoomClosed() {
+  clearInterval(refreshTimer);
+
+  refreshTimer = null;
+
+  currentRoom = null;
+  currentPlayer = null;
+  isHost = false;
+
+  gameVisible = false;
+
+  show("home");
+
+  setMessage("THIS PARTY IS NO LONGER AVAILABLE.");
+}
+
+// ==========================================
+// 13. COPY PARTY CODE
+// ==========================================
+
+async function copyCode() {
+  if (!currentRoom) return;
+
+  try {
+    await navigator.clipboard.writeText(currentRoom.code);
+
+    setMessage("PARTY CODE COPIED!");
+
+  } catch (error) {
+    setMessage("YOUR PARTY CODE: " + currentRoom.code);
+  }
+}
+
+// ==========================================
+// 14. LEAVE PARTY
+// ==========================================
+
+async function leaveLobby() {
+  if (!currentRoom || !currentPlayer) {
+    show("home");
+    return;
+  }
+
+  if (busy) return;
+
+  busy = true;
+
+  clearInterval(refreshTimer);
+  refreshTimer = null;
+
+  try {
+    const result = await db.rpc("leave_party", {
+      p_room_id: currentRoom.id
+    });
+
+    if (result.error) throw result.error;
+
+    currentRoom = null;
+    currentPlayer = null;
+    isHost = false;
+    gameVisible = false;
+
+    show("home");
+
+    setMessage("YOU LEFT THE PARTY.");
+
+  } catch (error) {
+    setMessage("COULD NOT LEAVE: " + getError(error));
+
+    if (currentRoom) {
+      refreshTimer = setInterval(refreshLobby, 3000);
+    }
+  }
+
+  busy = false;
+}
+
+// ==========================================
+// 15. CLEANUP
+// ==========================================
+
+window.addEventListener("beforeunload", () => {
+  clearInterval(refreshTimer);
+});
+
+// ==========================================
+// 16. START
+// ==========================================
+
+setBusy(true);
+
+initializeGame();
+
+</script>
+
+</body>
+  </html>
+  
