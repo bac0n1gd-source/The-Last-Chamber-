@@ -1,0 +1,602 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LAST CHAMBER</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: #090707;
+  color: #eee;
+  font-family: Arial, sans-serif;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+main {
+  width: 100%;
+  max-width: 460px;
+  padding: 25px;
+}
+
+h1 {
+  font-size: 42px;
+  letter-spacing: 5px;
+  color: #c51e2b;
+  text-shadow: 0 0 22px #a00016;
+  margin-bottom: 5px;
+}
+
+.subtitle {
+  color: #777;
+  letter-spacing: 4px;
+  font-size: 11px;
+  margin-bottom: 35px;
+}
+
+.panel {
+  background: #151010;
+  border: 1px solid #472025;
+  border-radius: 12px;
+  padding: 25px;
+  box-shadow: 0 0 35px #24070c;
+}
+
+button, input {
+  width: 100%;
+  padding: 16px;
+  margin: 8px 0;
+  border-radius: 7px;
+  font-size: 15px;
+}
+
+button {
+  background: #a41422;
+  border: 1px solid #e13a48;
+  color: white;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.5;
+}
+
+.secondary {
+  background: #211719;
+  border-color: #62313a;
+}
+
+input {
+  background: #090707;
+  border: 1px solid #593039;
+  color: white;
+  text-align: center;
+  letter-spacing: 2px;
+}
+
+.screen { display: none; }
+.screen.active { display: block; }
+
+#message {
+  color: #e45a65;
+  min-height: 22px;
+  overflow-wrap: anywhere;
+}
+
+#playerList {
+  list-style: none;
+  padding: 0;
+  margin: 15px 0;
+}
+
+#playerList li {
+  background: #211719;
+  border: 1px solid #472025;
+  border-radius: 7px;
+  padding: 13px;
+  margin: 8px 0;
+}
+
+.footer {
+  margin-top: 30px;
+  color: #555;
+  font-size: 11px;
+  letter-spacing: 2px;
+}
+</style>
+</head>
+
+<body>
+<main>
+
+<h1>LAST CHAMBER</h1>
+<div class="subtitle">ONE LAST CHANCE</div>
+
+<section id="home" class="screen active">
+  <div class="panel">
+    <h2>ENTER THE GAME</h2>
+    <p style="color:#888">The night is young. Choose your fate.</p>
+
+    <input id="playerName" maxlength="18"
+      placeholder="YOUR PLAYER NAME">
+
+    <button id="createButton" onclick="createRoom()">
+      CREATE PARTY
+    </button>
+
+    <button class="secondary" onclick="show('join')">
+      JOIN PARTY
+    </button>
+  </div>
+</section>
+
+<section id="join" class="screen">
+  <div class="panel">
+    <h2>JOIN A PARTY</h2>
+
+    <input id="codeInput" maxlength="6"
+      inputmode="numeric" placeholder="ENTER PARTY CODE">
+
+    <button id="joinButton" onclick="joinRoom()">JOIN</button>
+    <button class="secondary" onclick="show('home')">BACK</button>
+  </div>
+</section>
+
+<section id="lobby" class="screen">
+  <div class="panel">
+    <h2>WAITING ROOM</h2>
+    <p style="color:#888">YOUR PARTY CODE</p>
+
+    <h1 id="partyCode" style="font-size:35px"></h1>
+
+    <button class="secondary" onclick="copyCode()">
+      COPY CODE
+    </button>
+
+    <h3>PLAYERS</h3>
+    <ul id="playerList"></ul>
+
+    <p id="lobbyStatus" style="color:#aaa">
+      Waiting for another player...
+    </p>
+
+    <button id="startButton" onclick="startMatch()"
+      style="display:none">
+      START MATCH
+    </button>
+
+    <button class="secondary" onclick="leaveLobby()">
+      LEAVE PARTY
+    </button>
+  </div>
+</section>
+
+<section id="game" class="screen">
+  <div class="panel">
+    <h2>MATCH STARTED</h2>
+    <p style="color:#aaa">
+      The challenge begins. Stay calm and test your luck.
+    </p>
+    <p id="gameStatus"></p>
+    <p style="color:#777">
+      A fictional game of suspense and chance.
+    </p>
+  </div>
+</section>
+
+<p id="message"></p>
+<div class="footer">LAST CHAMBER • MULTIPLAYER</div>
+
+</main>
+
+<!-- Load Supabase BEFORE our game code -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script>
+// ==========================================
+// 1. SUPABASE SETTINGS
+// ==========================================
+
+const SUPABASE_URL = "https://spgapskjjjstdpulkiwj.supabase.co";
+const SUPABASE_KEY = "sb_publishable_V74GI1Rcufe0wkj68LEBLQ_T6mFn0sT";
+
+// Create database connection before game functions use it.
+const db = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+// ==========================================
+// 2. GAME VARIABLES
+// ==========================================
+
+let currentRoom = null;
+let currentPlayer = null;
+let isHost = false;
+let liveChannel = null;
+let refreshTimer = null;
+
+// ==========================================
+// 3. SCREEN FUNCTIONS
+// ==========================================
+
+function show(id) {
+  document.querySelectorAll(".screen").forEach(screen => {
+    screen.classList.remove("active");
+  });
+
+  document.getElementById(id).classList.add("active");
+  setMessage("");
+}
+
+function setMessage(message) {
+  document.getElementById("message").textContent = message;
+}
+
+function getPlayerName() {
+  const name = document.getElementById("playerName").value.trim();
+
+  if (name) return name;
+
+  return "Guest-" + Math.floor(1000 + Math.random() * 9000);
+}
+
+// ==========================================
+// 4. CREATE PARTY
+// ==========================================
+
+async function createRoom() {
+  const button = document.getElementById("createButton");
+  button.disabled = true;
+  setMessage("Creating party...");
+
+  try {
+    let room = null;
+
+    for (let i = 0; i < 5; i++) {
+      const code = String(
+        Math.floor(100000 + Math.random() * 900000)
+      );
+
+      const result = await db
+        .from("rooms")
+        .insert({
+          code: code,
+          status: "waiting"
+        })
+        .select()
+        .single();
+
+      if (!result.error) {
+        room = result.data;
+        break;
+      }
+
+      if (result.error.code !== "23505") {
+        throw result.error;
+      }
+    }
+
+    if (!room) {
+      throw new Error("Could not generate a party code.");
+    }
+
+    const playerResult = await db
+      .from("players")
+      .insert({
+        room_id: room.id,
+        name: getPlayerName(),
+        is_host: true
+      })
+      .select()
+      .single();
+
+    if (playerResult.error) throw playerResult.error;
+
+    const updateResult = await db
+      .from("rooms")
+      .update({
+        host_player_id: playerResult.data.id,
+        current_turn_player_id: playerResult.data.id
+      })
+      .eq("id", room.id);
+
+    if (updateResult.error) throw updateResult.error;
+
+    currentRoom = room;
+    currentPlayer = playerResult.data;
+    isHost = true;
+
+    await openLobby();
+
+  } catch (error) {
+    console.error(error);
+    setMessage("ERROR: " + error.message);
+  }
+
+  button.disabled = false;
+}
+
+// ==========================================
+// 5. JOIN PARTY
+// ==========================================
+
+async function joinRoom() {
+  const button = document.getElementById("joinButton");
+  const code = document.getElementById("codeInput").value.trim();
+
+  if (!/^\d{6}$/.test(code)) {
+    setMessage("Enter a valid 6-digit code.");
+    return;
+  }
+
+  button.disabled = true;
+  setMessage("Searching for party...");
+
+  try {
+    const roomResult = await db
+      .from("rooms")
+      .select("*")
+      .eq("code", code)
+      .maybeSingle();
+
+    if (roomResult.error) throw roomResult.error;
+
+    const room = roomResult.data;
+
+    if (!room) throw new Error("Party not found.");
+
+    if (room.status !== "waiting") {
+      throw new Error("This match has already started.");
+    }
+
+    const countResult = await db
+      .from("players")
+      .select("id", { count: "exact", head: true })
+      .eq("room_id", room.id);
+
+    if (countResult.error) throw countResult.error;
+
+    if (countResult.count >= 2) {
+      throw new Error("This party is full.");
+    }
+
+    const playerResult = await db
+      .from("players")
+      .insert({
+        room_id: room.id,
+        name: getPlayerName(),
+        is_host: false
+      })
+      .select()
+      .single();
+
+    if (playerResult.error) throw playerResult.error;
+
+    currentRoom = room;
+    currentPlayer = playerResult.data;
+    isHost = false;
+
+    await openLobby();
+
+  } catch (error) {
+    console.error(error);
+    setMessage("ERROR: " + error.message);
+  }
+
+  button.disabled = false;
+}
+
+// ==========================================
+// 6. OPEN LOBBY
+// ==========================================
+
+async function openLobby() {
+  show("lobby");
+
+  document.getElementById("partyCode").textContent =
+    currentRoom.code;
+
+  document.getElementById("startButton").style.display =
+    isHost ? "block" : "none";
+
+  await refreshPlayers();
+  await checkRoomStatus();
+
+  if (liveChannel) {
+    await db.removeChannel(liveChannel);
+  }
+
+  liveChannel = db
+    .channel("room-" + currentRoom.id)
+
+    .on("postgres_changes", {
+      event: "*",
+      schema: "public",
+      table: "players",
+      filter: "room_id=eq." + currentRoom.id
+    }, refreshPlayers)
+
+    .on("postgres_changes", {
+      event: "UPDATE",
+      schema: "public",
+      table: "rooms",
+      filter: "id=eq." + currentRoom.id
+    }, checkRoomStatus)
+
+    .subscribe();
+
+  // Backup refresh in case a live update is missed.
+  clearInterval(refreshTimer);
+  refreshTimer = setInterval(() => {
+    refreshPlayers();
+    checkRoomStatus();
+  }, 3000);
+}
+
+// ==========================================
+// 7. PLAYER LIST
+// ==========================================
+
+async function refreshPlayers() {
+  if (!currentRoom) return;
+
+  const result = await db
+    .from("players")
+    .select("*")
+    .eq("room_id", currentRoom.id)
+    .order("joined_at");
+
+  if (result.error) {
+    console.error(result.error);
+    return;
+  }
+
+  const list = document.getElementById("playerList");
+  list.innerHTML = "";
+
+  result.data.forEach(player => {
+    const item = document.createElement("li");
+
+    item.textContent = player.name +
+      (player.is_host ? " • HOST" : "");
+
+    list.appendChild(item);
+  });
+
+  document.getElementById("lobbyStatus").textContent =
+    result.data.length < 2
+      ? "Waiting for another player..."
+      : "Two players are ready!";
+}
+
+// ==========================================
+// 8. START MATCH
+// ==========================================
+
+async function startMatch() {
+  if (!isHost || !currentRoom) return;
+
+  const countResult = await db
+    .from("players")
+    .select("id", { count: "exact", head: true })
+    .eq("room_id", currentRoom.id);
+
+  if (countResult.error) {
+    setMessage(countResult.error.message);
+    return;
+  }
+
+  if (countResult.count < 2) {
+    setMessage("You need another player first.");
+    return;
+  }
+
+  const result = await db
+    .from("rooms")
+    .update({ status: "playing" })
+    .eq("id", currentRoom.id);
+
+  if (result.error) {
+    setMessage(result.error.message);
+    return;
+  }
+
+  showGame();
+}
+
+async function checkRoomStatus() {
+  if (!currentRoom) return;
+
+  const result = await db
+    .from("rooms")
+    .select("status")
+    .eq("id", currentRoom.id)
+    .single();
+
+  if (result.error) return;
+
+  if (result.data.status === "playing") {
+    showGame();
+  }
+}
+
+function showGame() {
+  clearInterval(refreshTimer);
+
+  if (liveChannel) {
+    db.removeChannel(liveChannel);
+    liveChannel = null;
+  }
+
+  show("game");
+
+  document.getElementById("gameStatus").textContent =
+    "Your party is now playing.";
+}
+
+// ==========================================
+// 9. COPY CODE
+// ==========================================
+
+async function copyCode() {
+  const code = currentRoom ? currentRoom.code : "";
+
+  try {
+    await navigator.clipboard.writeText(code);
+    setMessage("PARTY CODE COPIED!");
+  } catch (error) {
+    setMessage("Your code is: " + code);
+  }
+}
+
+// ==========================================
+// 10. LEAVE PARTY
+// ==========================================
+
+async function leaveLobby() {
+  clearInterval(refreshTimer);
+
+  if (liveChannel) {
+    await db.removeChannel(liveChannel);
+    liveChannel = null;
+  }
+
+  if (currentPlayer) {
+    await db
+      .from("players")
+      .delete()
+      .eq("id", currentPlayer.id);
+  }
+
+  currentRoom = null;
+  currentPlayer = null;
+  isHost = false;
+
+  show("home");
+}
+
+// ==========================================
+// 11. CHECK SETTINGS
+// ==========================================
+
+if (
+  SUPABASE_URL.includes("https://spgapskjjjstdpulkiwj.supabase.co") ||
+  SUPABASE_KEY.includes("sb_publishable_V74GI1Rcufe0wkj68LEBLQ_T6mFn0sT")
+) {
+  setMessage("Have Fun!");
+}
+</script>
+
+</body>
+  </html>
+      
